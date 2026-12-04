@@ -235,6 +235,15 @@ class _ManageBatchPageState extends State<ManageBatchPage> {
                 fontSize: 18,
               ),
             ),
+            // TextButton.icon(
+            //     label: Text(
+            //   "add_new_batch".tr(),
+            //   style: Theme.of(context).textTheme.bodyLarge!.copyWith(
+            //     color: CustomColors.primary,
+            //     fontSize: 18,
+            //   ),
+            // ),
+            // )
           ],
         ),
         SizedBox(height: 10),

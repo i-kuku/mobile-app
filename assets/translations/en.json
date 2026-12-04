@@ -567,5 +567,18 @@
     "bags": "Bags",
     "report_already_submitted_content": "A daily report for this batch has already been submitted today",
     "report_already_submitted": "Report Already Submitted",
-    "edit_report": "Edit Report"
+    "edit_report": "Edit Report",
+    "phone_required": "Phone required",
+    "answer_required": "Answer required",
+    "new_password": "New password",
+    "Password_min_length": "password below 6 characters",
+    "pasword_reset_success": "Password successfully reset",
+    "restock": "Restock",
+    "date":"Date",
+    "total_cost":"Total cost",
+    "Enter_valid_price":"Enter valid price",
+    "Enter_valid_quantity":"Enter valid quantity",
+    "same_price_note":"Note: The price of this item is the same as the previous entry. If you want to change it, please enter a new price.",
+    "new_price_note":"You changed the price of this item",
+    "optional":"Optional"
 }

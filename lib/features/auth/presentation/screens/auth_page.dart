@@ -5,9 +5,11 @@ import 'package:ikuku/dev/dev_tools.dart';
 import 'package:ikuku/features/auth/presentation/components/auth_error_widget.dart';
 import 'package:ikuku/features/auth/presentation/components/auth_header.dart';
 import 'package:ikuku/features/auth/presentation/components/auth_state_toggle.dart';
+import 'package:ikuku/features/auth/presentation/components/forgot_password_dialog.dart';
 import 'package:ikuku/features/auth/presentation/components/sign_in_widget.dart';
 import 'package:ikuku/features/auth/presentation/components/sign_up_widget.dart';
 import 'package:ikuku/features/auth/provider/auth_provider.dart';
+
 import 'package:ikuku/shared/widgets/loading_button.dart';
 import 'package:provider/provider.dart';
 
@@ -45,6 +47,14 @@ class _AuthPageState extends State<AuthPage> {
     }
   }
 
+  void _handleforgotPassword() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const ForgotPasswordDialog(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -74,6 +84,7 @@ class _AuthPageState extends State<AuthPage> {
                           : SignInWidget(
                               emailController: _emailController,
                               passwordController: _passwordController,
+                              onForgotPassword: _handleforgotPassword,
                             ),
                       AuthErrorWidget(
                         errorMessage: provider.errorMessage,

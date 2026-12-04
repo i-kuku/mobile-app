@@ -79,7 +79,7 @@ class _OtherItemsPage extends State<OtherItemsPage> {
   @override
   void initState() {
     super.initState();
-   final providerItems = context.read<FarmReportProvider>().otherMaterialsUsed;
+    final providerItems = context.read<FarmReportProvider>().otherMaterialsUsed;
     _selectedItem = List<Map<String, dynamic>>.from(
       providerItems.isNotEmpty ? providerItems : widget.selectedItem,
     );
@@ -109,7 +109,12 @@ class _OtherItemsPage extends State<OtherItemsPage> {
     setState(() {
       if (selected) {
         if (!_selectedItem.any((v) => v['name'] == item.name)) {
-          _selectedItem.add({'name': item.name, 'quantity': null});
+          _selectedItem.add({
+            'id': item.id,
+            'name': item.name,
+            'unit': item.unit,
+            'quantity': null,
+          });
           _controllers[item.name] = TextEditingController();
         }
       } else {
@@ -265,10 +270,13 @@ class _OtherItemsPage extends State<OtherItemsPage> {
               }),
             ],
             SizedBox(height: 20),
-            FeatureButton(label: "continue".tr(), onTap: () {
-              // move this page AdditionalNotesPage
-              context.push('/additional_notes');
-            }),
+            FeatureButton(
+              label: "continue".tr(),
+              onTap: () {
+                // move this page AdditionalNotesPage
+                context.push('/additional_notes');
+              },
+            ),
             const SizedBox(height: 16),
           ],
         ),

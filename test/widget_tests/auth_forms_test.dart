@@ -17,7 +17,7 @@ void main() {
   for (final (name, build) in [
     (
       'SignInWidget',
-      () => SignInWidget(emailController: email, passwordController: password),
+      () => SignInWidget(emailController: email, passwordController: password, onForgotPassword: () {  },),
     ),
     (
       'SignUpWidget',

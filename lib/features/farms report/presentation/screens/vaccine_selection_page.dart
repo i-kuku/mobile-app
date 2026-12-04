@@ -65,7 +65,7 @@ class _VaccineSelectionPage extends State<VaccineSelectionPage> {
   @override
   void initState() {
     super.initState();
-     final providerVaccines = context.read<FarmReportProvider>().vaccinesUsed;
+    final providerVaccines = context.read<FarmReportProvider>().vaccinesUsed;
     _selectedVaccines = List<Map<String, dynamic>>.from(
       providerVaccines.isNotEmpty ? providerVaccines : widget.selectedVaccines,
     );
@@ -95,7 +95,12 @@ class _VaccineSelectionPage extends State<VaccineSelectionPage> {
     setState(() {
       if (selected) {
         if (!_selectedVaccines.any((v) => v['name'] == vaccine.name)) {
-          _selectedVaccines.add({'name': vaccine.name, 'quantity': null});
+          _selectedVaccines.add({
+            'id': vaccine.id,
+            'name': vaccine.name,
+            'unit': vaccine.unit,
+            'quantity': null,
+          });
           _controllers[vaccine.name] = TextEditingController();
         }
       } else {
@@ -104,7 +109,7 @@ class _VaccineSelectionPage extends State<VaccineSelectionPage> {
         _controllers.remove(vaccine.name);
       }
       widget.onSelectedVaccinesChanged(_selectedVaccines);
-            context.read<FarmReportProvider>().updateVaccines(_selectedVaccines);
+      context.read<FarmReportProvider>().updateVaccines(_selectedVaccines);
     });
   }
 

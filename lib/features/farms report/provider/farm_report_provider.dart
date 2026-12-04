@@ -56,6 +56,11 @@ class FarmReportProvider extends ChangeNotifier {
   int get salesAmount => _salesAmount;
   int get gainsAmount => _gainsAmount;
 
+  /// Names of store items whose stock went below zero on the last save.
+  /// The screen can show a warning; the save is never blocked.
+  List<String> _stockWarnings = [];
+  List<String> get stockWarnings => _stockWarnings;
+
   void updateChicken({int? curled, int? sold, int? died, int? stolen}) {
     if (curled != null) _chickensCurled = curled;
     if (sold != null) _chickensSold = sold;
@@ -84,7 +89,7 @@ class FarmReportProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void clearEggs(){
+  void clearEggs() {
     _eggsCollected = 0;
     _eggsSmall = 0;
     _eggsDeformed = 0;
@@ -186,13 +191,15 @@ class FarmReportProvider extends ChangeNotifier {
   }
 
   /// Saves the report on the device and queues it for the server, so it
-  /// works the same offline. Returns false only if nobody is signed in or
-  /// the device itself failed to save.
+  /// works the same offline. Also moves the store stock by the change in
+  /// what the report says was used. Returns false only if nobody is signed
+  /// in or the device itself failed to save.
   Future<bool> submitDailyReport({required String batchId}) async {
     final userId = _sync.currentUserId;
     if (userId == null) return false;
 
     _isloading = true;
+    _stockWarnings = [];
     notifyListeners();
 
     try {
@@ -200,6 +207,18 @@ class FarmReportProvider extends ChangeNotifier {
       final editingReportId = _editingReportId;
       final editingDailyRecordId = _editingDailyRecordId;
       final dailyRecordId = editingDailyRecordId ?? const Uuid().v4();
+
+      // What this report used before (when editing) and what it uses now.
+      // Read the old row BEFORE it is overwritten.
+      final oldRow = editingReportId == null
+          ? null
+          : _sync.store.row(LocalTables.batchRecords, editingReportId);
+      final oldUse = _usageByItem(oldRow);
+      final newUse = _usageByItem(null, [
+        _feedsUsed,
+        _vaccinesUsed,
+        _otherMaterialsUsed,
+      ]);
 
       final report = Report(
         id: editingReportId ?? const Uuid().v4(),
@@ -249,6 +268,9 @@ class FarmReportProvider extends ChangeNotifier {
         await _sync.saveRow(LocalTables.batchRecords, report.toJson());
       }
 
+      // Only after the report is saved, move the stock.
+      await _applyStockDelta(oldUse, newUse);
+
       resetForm();
       return true;
     } catch (e) {
@@ -259,7 +281,22 @@ class FarmReportProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
-  
+
+  /// Deletes a saved report and puts the stock it used back.
+  Future<bool> deleteReport(String reportId) async {
+    try {
+      final row = _sync.store.row(LocalTables.batchRecords, reportId);
+      if (row == null) return false;
+      final oldUse = _usageByItem(row);
+
+      await _sync.deleteRow(LocalTables.batchRecords, reportId);
+      await _applyStockDelta(oldUse, {});
+      return true;
+    } catch (e) {
+      debugPrint('Error deleting the report: $e');
+      return false;
+    }
+  }
 
   void resetForm() {
     _chickensCurled = 0;
@@ -301,5 +338,71 @@ class FarmReportProvider extends ChangeNotifier {
               record['user_id'] == userId &&
               (record['record_date'] as String?)?.startsWith(todayStr) == true,
         );
+  }
+
+  // --- store stock ----------------------------------------------------------
+
+  /// Total quantity used per store item id, from a saved report row and/or
+  /// in-memory usage lists. Entries without an `id` are skipped.
+  Map<String, double> _usageByItem(
+    Map<String, dynamic>? row, [
+    List<List<Map<String, dynamic>>>? lists,
+  ]) {
+    final out = <String, double>{};
+
+    void add(Object? list) {
+      if (list is! List) return;
+      for (final u in list) {
+        if (u is Map && u['id'] != null) {
+          final key = '${u['id']}';
+          final qty = u['quantity'];
+          final value = qty is num ? qty.toDouble() : double.tryParse('$qty') ?? 0;
+          out[key] = (out[key] ?? 0) + value;
+        }
+      }
+    }
+
+    if (row != null) {
+      for (final k in const [
+        'feeds_used',
+        'vaccines_used',
+        'other_materials_used',
+      ]) {
+        add(row[k]);
+      }
+    }
+    lists?.forEach(add);
+    return out;
+  }
+
+  /// Moves each item's stock by (old usage - new usage). Using more lowers
+  /// the stock; using less (or deleting a report) raises it. Stock may go
+  /// below zero; those items are listed in [stockWarnings].
+  Future<void> _applyStockDelta(
+    Map<String, double> oldUse,
+    Map<String, double> newUse,
+  ) async {
+    final ids = {...oldUse.keys, ...newUse.keys};
+    for (final id in ids) {
+      final delta = (newUse[id] ?? 0) - (oldUse[id] ?? 0); // + = more used
+      if (delta == 0) continue;
+
+      final item = _sync.store.row(LocalTables.inventoryItems, id);
+      if (item == null) continue; // item was deleted; nothing to adjust
+
+      final current = (item['quantity'] as num?) ?? 0;
+      final updated = (current - delta).round();
+
+      await _sync.updateRow(
+        LocalTables.inventoryItems,
+        localId: id,
+        values: {'quantity': updated},
+        match: {'id': id},
+      );
+
+      if (updated < 0) {
+        _stockWarnings.add('${item['name'] ?? id}');
+      }
+    }
   }
 }
