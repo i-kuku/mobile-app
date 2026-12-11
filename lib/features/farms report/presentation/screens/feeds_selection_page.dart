@@ -111,7 +111,12 @@ class _FeedsSelectionPage extends State<FeedsSelectionPage> {
     setState(() {
       if (selected) {
         if (!_selectedFeeds.any((f) => f['name'] == feed.name)) {
-          _selectedFeeds.add({'name': feed.name, 'quantity': null});
+          _selectedFeeds.add({
+            'id': feed.id,
+            'name': feed.name,
+            'unit': feed.unit,
+            'quantity': null,
+          });
           _controllers[feed.name] = TextEditingController();
         }
       } else {
@@ -120,9 +125,7 @@ class _FeedsSelectionPage extends State<FeedsSelectionPage> {
         _controllers.remove(feed.name);
       }
       widget.onSelectedFeedsChanged(_selectedFeeds);
-      context.read<FarmReportProvider>().updateFeeds(
-        _selectedFeeds,
-      );
+      context.read<FarmReportProvider>().updateFeeds(_selectedFeeds);
     });
   }
 
@@ -138,7 +141,7 @@ class _FeedsSelectionPage extends State<FeedsSelectionPage> {
           } else {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-               content: Text(
+                content: Text(
                   'cannot_use_more_than'.tr(
                     namedArgs: {
                       'quantity': feed.quantity.toString(),

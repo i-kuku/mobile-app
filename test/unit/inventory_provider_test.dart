@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:ikuku/features/Inventory/model/inventoryitem.dart';
+
 import 'package:ikuku/features/Inventory/provider/inventory_provider.dart';
 import 'package:ikuku/shared/offline/offline_services.dart';
 
@@ -41,6 +42,8 @@ void main() {
     backend.on('POST', inventoryPath, (_) async => http.Response('', 201));
     backend.on('PATCH', inventoryPath, (_) async => http.Response('', 204));
     backend.on('DELETE', inventoryPath, (_) async => http.Response('', 204));
+        backend.on('POST', '/rest/v1/store_purchases', (_) async => http.Response('', 201));
+    backend.on('PATCH', '/rest/v1/store_purchases', (_) async => http.Response('', 204));
     sync = (await initOfflineServices()).sync;
     await signInFakeUser(backend);
     provider = InventoryProvider();
@@ -130,9 +133,8 @@ void main() {
 
     await provider.addInventoryItem(item('1', 'feeds'));
     await sync.sync(pull: false);
-
     expect(provider.inventory.single.id, '1');
-    expect(sync.pendingCount, 1);
+    expect(sync.pendingCount, 1);   
   });
 
   test('category getters filter by category', () async {
@@ -162,38 +164,56 @@ void main() {
     expect(delete.url.queryParameters['id'], 'eq.1');
   });
 
-  test('incrementQuantity patches the new total', () async {
-    await provider.addInventoryItem(item('1', 'feeds', quantity: 5));
 
-    await provider.incrementQuantity('1', 3);
+  test('updateInventoryItem renames it locally, then patches name and unit',
+      () async {
+    await provider.addInventoryItem(item('1', 'feeds'));
+    await sync.sync(pull: false);
+    backend.requests.clear();
 
-    expect(provider.inventory.single.quantity, 8);
+    await provider.updateInventoryItem(
+     InventoryItem(id: '1', userId: fakeUserId, name: 'Renamed', quantity: 1, unit: 'Kg', price: 10, category: 'feeds', addedOn: DateTime.utc(2025, 3, 1)),
+    );
+
+    expect(provider.inventory.single.name, 'Renamed');
+    expect(provider.inventory.single.quantity, 1); // stock untouched
     await sync.sync(pull: false);
     final patch = backend.requestsTo(inventoryPath, method: 'PATCH').single;
     expect(patch.url.queryParameters['id'], 'eq.1');
-    expect(jsonDecode(patch.body), {'quantity': 8});
+    expect(jsonDecode(patch.body), {'name': 'Renamed', 'unit': 'Kg'});
   });
 
-  test('incrementQuantity ignores unknown ids', () async {
-    await provider.incrementQuantity('missing', 3);
-    expect(sync.pendingCount, 0);
-    expect(notifications, 0);
+  test('correctItem changes stock and the latest purchase', () async {
+    await provider.addInventoryItem(item('1', 'feeds', quantity: 10));
+
+    final ok = await provider.correctItem(
+      itemId: '1',
+      newQuantity: 20,
+      newPrice: 10,
+    );
+
+    expect(ok, isTrue);
+    expect(provider.inventory.single.quantity, 20);
+    final active = sync.store
+        .rows(LocalTables.storePurchases)
+        .where((p) => p['voided'] != true)
+        .single;
+    expect(active['quantity'], 20);
+    expect(active['total_cost'], 200);
   });
 
-  test(
-    'updateInventoryItem replaces it locally, then patches the row',
-    () async {
-      await provider.addInventoryItem(item('1', 'feeds'));
+  test('correctItem refuses a cut bigger than the latest purchase', () async {
+    await provider.addInventoryItem(item('1', 'feeds', quantity: 10));
 
-      await provider.updateInventoryItem(item('1', 'feeds', quantity: 20));
+    final ok = await provider.correctItem(
+      itemId: '1',
+      newQuantity: 0,
+      newPrice: 10,
+    );
 
-      expect(provider.inventory.single.quantity, 20);
-      await sync.sync(pull: false);
-      final patch = backend.requestsTo(inventoryPath, method: 'PATCH').single;
-      expect(patch.url.queryParameters['id'], 'eq.1');
-      expect(jsonDecode(patch.body)['quantity'], 20);
-    },
-  );
+    expect(ok, isFalse);
+    expect(provider.inventory.single.quantity, 10);
+  });
 
   test('clearInventory empties the list', () async {
     await provider.addInventoryItem(item('1', 'feeds'));

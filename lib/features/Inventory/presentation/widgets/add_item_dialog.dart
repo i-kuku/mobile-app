@@ -8,7 +8,11 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
-void addItemDialog(BuildContext context, String category,{InventoryItem? itemToEdit}) {
+void addItemDialog(
+  BuildContext context,
+  String category, {
+  InventoryItem? itemToEdit,
+}) {
   showDialog(
     context: context,
     builder: (context) => Dialog(
@@ -17,10 +21,7 @@ void addItemDialog(BuildContext context, String category,{InventoryItem? itemToE
       child: SizedBox(
         width: MediaQuery.of(context).size.width * 1.0,
         height: 650,
-        child: AddItemForm(
-          category: category,
-          itemToEdit: itemToEdit,
-          ),
+        child: AddItemForm(category: category, itemToEdit: itemToEdit),
       ),
     ),
   );
@@ -30,37 +31,35 @@ class AddItemForm extends StatefulWidget {
   final String category;
   final InventoryItem? itemToEdit;
 
-  const AddItemForm({
-    super.key,
-    required this.category,
-    this.itemToEdit,
-    });
+  const AddItemForm({super.key, required this.category, this.itemToEdit});
 
   @override
   State<AddItemForm> createState() => _AddItemFormState();
 }
 
-class _AddItemFormState extends State<AddItemForm>{
+class _AddItemFormState extends State<AddItemForm> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _nameController;
   late TextEditingController _quantityController;
   late TextEditingController _priceController;
   String? _selectedUnit = "Kg";
 
+  bool get _isEditing => widget.itemToEdit != null;
+
   @override
   void initState() {
     super.initState();
 
     _nameController = TextEditingController(
-      text: widget.itemToEdit?.name ?? ""
+      text: widget.itemToEdit?.name ?? "",
     );
     _quantityController = TextEditingController(
-      text: widget.itemToEdit?.quantity.toString() ?? ""
+      text: widget.itemToEdit?.quantity.toString() ?? "",
     );
     _priceController = TextEditingController(
-      text: widget.itemToEdit?.price.toString() ?? ""
+      text: widget.itemToEdit?.price.toString() ?? "",
     );
-    
+
     _selectedUnit = widget.itemToEdit?.unit ?? "Kg";
   }
 
@@ -72,6 +71,59 @@ class _AddItemFormState extends State<AddItemForm>{
     super.dispose();
   }
 
+    Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final currentUserId = Supabase.instance.client.auth.currentUser?.id ?? '';
+    final editing = widget.itemToEdit;
+    final quantity = int.tryParse(_quantityController.text.trim()) ?? 0;
+    final price = double.tryParse(_priceController.text.trim()) ?? 0;
+    final provider = context.read<InventoryProvider>();
+    final navigator = GoRouter.of(context);
+
+     if (editing != null) {
+      await provider.updateInventoryItem(
+        InventoryItem(
+          id: editing.id,
+          name: _nameController.text.trim(),
+          quantity: editing.quantity,
+          unit: _selectedUnit ?? "Kg",
+          price: editing.price,
+          category: widget.category,
+          userId: currentUserId,
+          addedOn: editing.addedOn,
+        ),
+      );
+      final ok = await provider.correctItem(
+        itemId: editing.id,
+        newQuantity: quantity,
+        newPrice: price,
+      );
+      if (!ok) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('cannot_reduce_that_much'.tr())),
+          );
+        }
+        return; 
+      }
+    } else {
+      await provider.addInventoryItem(
+        InventoryItem(
+          id: const Uuid().v4(),
+          name: _nameController.text.trim(),
+          quantity: quantity,
+          unit: _selectedUnit ?? "Kg",
+          price: price,
+          category: widget.category,
+          userId: currentUserId,
+          addedOn: DateTime.now(),
+        ),
+      );
+    }
+    navigator.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -79,9 +131,9 @@ class _AddItemFormState extends State<AddItemForm>{
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 28, vertical: 30),
           child: Text(
-            widget.itemToEdit !=null
-            ?"edit_${widget.category}".tr()
-            : "add_${widget.category}_to_store".tr(),
+            _isEditing
+                ? "edit_${widget.category}".tr()
+                : "add_${widget.category}_to_store".tr(),
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w400,
               fontSize: 20,
@@ -97,10 +149,10 @@ class _AddItemFormState extends State<AddItemForm>{
               children: [
                 _buildLabel("name_of_item".tr()),
                 _buildTextField(_nameController),
-            
+
                 _buildLabel("quantity".tr()),
                 _buildTextField(_quantityController, isNumber: true),
-            
+
                 _buildLabel("unit".tr()),
                 DropdownButtonFormField<String>(
                   initialValue: _selectedUnit,
@@ -111,15 +163,22 @@ class _AddItemFormState extends State<AddItemForm>{
                       .toList(),
                   onChanged: (val) => setState(() => _selectedUnit = val!),
                 ),
-               SizedBox(height: 16),
+                SizedBox(height: 16),
                 _buildLabel("price_per_unit".tr()),
-                _buildTextField(_priceController, isNumber: true),
+                _buildTextField(
+                  _priceController,
+                  isNumber: true,
+
+                  validator: (v) => (double.tryParse(v ?? '') ?? 0) > 0
+                      ? null
+                      : "enter_valid_price".tr(),
+                ),
               ],
             ),
           ),
         ),
         Padding(
-          padding: EdgeInsets.fromLTRB(16,0,16,16),
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(
             children: [
               SizedBox(
@@ -132,31 +191,9 @@ class _AddItemFormState extends State<AddItemForm>{
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
-                  onPressed: () {
-                    if(_formKey.currentState!.validate()){
-                      final currentUserId = Supabase.instance.client.auth.currentUser?.id ?? '';
-                    final item=InventoryItem(
-                      id: widget.itemToEdit?.id ?? const Uuid().v4(),
-                      name: _nameController.text,
-                      quantity: int.tryParse(_quantityController.text) ?? 0,
-                      unit: _selectedUnit?? "kg",
-                      price: double.tryParse(_priceController.text) ?? 0,
-                      category: widget.category, 
-                      userId: currentUserId,
-                      addedOn: widget.itemToEdit?.addedOn ?? DateTime.now(),
-                    );
-                    final provider= context.read<InventoryProvider>();
-                    if(widget.itemToEdit!=null){
-                      provider.updateInventoryItem(item);
-                    }
-                    else{
-                      provider.addInventoryItem(item);
-                    }
-                    context.pop();
-                  }
-                  },
+                  onPressed: _save,
                   child: Text(
-                    widget.itemToEdit != null ? "update".tr(): "add_item".tr(),
+                    _isEditing ? "update".tr() : "add_item".tr(),
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                       color: Colors.white,
                       fontSize: 16,
@@ -170,7 +207,7 @@ class _AddItemFormState extends State<AddItemForm>{
                 height: 50,
                 child: ElevatedButton(
                   onPressed: () {
-                    context.pop(context);
+                    context.pop();
                   },
                   style: ElevatedButton.styleFrom(
                     side: BorderSide(color: CustomColors.secondary),
@@ -207,20 +244,25 @@ class _AddItemFormState extends State<AddItemForm>{
   Widget _buildTextField(
     TextEditingController controller, {
     bool isNumber = false,
+    bool readOnly = false,
     String? Function(String?)? validator,
   }) {
     return Padding(
       padding: EdgeInsets.only(bottom: 16),
       child: TextFormField(
         controller: controller,
+        readOnly: readOnly,
+        enabled: !readOnly,
         keyboardType: isNumber ? TextInputType.number : TextInputType.text,
         decoration: _inputDecoration(),
-        validator:validator ?? (value){
-          if(value == null || value.trim().isEmpty){
-            return "field_required".tr();
-          }
-          return null;
-        }
+        validator:
+            validator ??
+            (value) {
+              if (value == null || value.trim().isEmpty) {
+                return "field_required".tr();
+              }
+              return null;
+            },
       ),
     );
   }
@@ -232,7 +274,11 @@ class _AddItemFormState extends State<AddItemForm>{
         borderRadius: BorderRadius.circular(4),
         borderSide: BorderSide(color: Colors.grey.shade600),
       ),
-        focusedBorder: OutlineInputBorder(
+      disabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(4),
+        borderSide: BorderSide(color: Colors.grey.shade400),
+      ),
+      focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(4),
         borderSide: BorderSide(color: CustomColors.primary),
       ),

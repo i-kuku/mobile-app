@@ -7,10 +7,12 @@ import 'package:provider/provider.dart';
 class SignInWidget extends StatefulWidget {
   final TextEditingController emailController;
   final TextEditingController passwordController;
+  final VoidCallback onForgotPassword;
   const SignInWidget({
     super.key,
     required this.emailController,
     required this.passwordController,
+    required this.onForgotPassword,
   });
 
   @override
@@ -59,7 +61,7 @@ class _SignInWidgetState extends State<SignInWidget> {
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
-                onPressed: () {},
+                onPressed: widget.onForgotPassword,
                 child: Text(
                   'forgot_password'.tr(),
                   style: TextStyle(color: Colors.green[800]),

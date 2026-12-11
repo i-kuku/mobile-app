@@ -211,6 +211,16 @@ void main() {
       backend.reset();
       backend.on('POST', inventoryPath, (_) async => http.Response('', 201));
       backend.on('PATCH', inventoryPath, (_) async => http.Response('', 204));
+      backend.on(
+        'POST',
+        '/rest/v1/store_purchases',
+        (_) async => http.Response('', 201),
+      );
+      backend.on(
+        'PATCH',
+        '/rest/v1/store_purchases',
+        (_) async => http.Response('', 204),
+      );
       await initOfflineServices();
       await signInFakeUser(backend);
       provider = InventoryProvider();
@@ -224,36 +234,46 @@ void main() {
       expect(find.text('150.0 ksh'), findsOneWidget);
     });
 
-    testWidgets('add dialog increments the stored quantity', (tester) async {
+    testWidgets('restock dialog adds stock and records a purchase', (
+      tester,
+    ) async {
       await tester.pumpWidget(app(InventoryItemCard(item: item)));
       await tester.tap(find.byIcon(Icons.add_circle_outline));
       await tester.pumpAndSettle();
-      expect(find.text('add Layers mash'), findsOneWidget);
+      expect(find.text('restock: Layers mash'), findsOneWidget);
 
-      await tester.enterText(find.byType(TextField), '3');
-      await tester.tap(find.widgetWithText(ElevatedButton, 'add'));
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), '3');
+      await tester.enterText(fields.at(1), '160');
+      await tester.tap(find.widgetWithText(FilledButton, 'restock'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(Dialog), findsNothing);
       expect(provider.inventory.single.quantity, 8);
+      expect(provider.inventory.single.price, 160);
+      final purchases = OfflineServices.instance.sync.store.rows(
+        LocalTables.storePurchases,
+      );
+
+      expect(purchases, hasLength(2));
     });
 
-    testWidgets('add dialog ignores invalid amounts', (tester) async {
+    testWidgets('restock dialog ignores invalid amounts', (tester) async {
       await tester.pumpWidget(app(InventoryItemCard(item: item)));
       await tester.tap(find.byIcon(Icons.add_circle_outline));
       await tester.pumpAndSettle();
 
       for (final input in ['abc', '0', '-2']) {
-        await tester.enterText(find.byType(TextField), input);
-        await tester.tap(find.widgetWithText(ElevatedButton, 'add'));
+        await tester.enterText(find.byType(TextField).first, input);
+        await tester.tap(find.widgetWithText(FilledButton, 'restock'));
         await tester.pumpAndSettle();
-        expect(find.byType(AlertDialog), findsOneWidget, reason: input);
+        expect(find.byType(Dialog), findsOneWidget, reason: input);
       }
       expect(provider.inventory.single.quantity, 5);
 
-      await tester.tap(find.text('cancel'));
+      await tester.tap(find.text('CANCEL'));
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(Dialog), findsNothing);
     });
 
     testWidgets('edit opens a prefilled form that updates the item', (
@@ -278,7 +298,6 @@ void main() {
     testWidgets('add form validates required fields then adds an item', (
       tester,
     ) async {
-      // The dialog is 650px tall; give it room so every field is built.
       useViewport(tester, const Size(800, 1000));
       provider.clearInventory();
       await tester.pumpWidget(
@@ -297,10 +316,12 @@ void main() {
 
       await tester.tap(find.text('add_item'));
       await tester.pump();
-      expect(find.text('field_required'), findsNWidgets(3));
+
+      expect(find.text('field_required'), findsNWidgets(2));
+      expect(find.text('enter_valid_price'), findsOneWidget);
       expect(provider.inventory, isEmpty);
 
-      final fields = find.byType(TextFormField);
+       final fields = find.byType(TextFormField);
       await tester.enterText(fields.at(0), 'Newcastle vaccine');
       await tester.enterText(fields.at(1), '10');
       await tester.enterText(fields.at(2), '45.5');
@@ -323,8 +344,7 @@ void main() {
       expect(added.category, 'medicines');
       expect(added.id, isNotEmpty);
       expect(added.userId, fakeUserId);
-      // Both items wait in the outbox until the next sync.
-      expect(OfflineServices.instance.sync.pendingCount, 2);
+      expect(OfflineServices.instance.sync.pendingCount, 4);
     });
   });
 

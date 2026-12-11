@@ -14,6 +14,7 @@ abstract final class LocalTables {
   static const sales = 'sale';
   static const users = 'users';
   static const farms = 'farms';
+  static const storePurchases = 'store_purchases';
   static const userNotifications = 'user_notifications';
 
   /// Server results that can't be rebuilt from the tables above, keyed by
@@ -34,6 +35,7 @@ abstract final class LocalTables {
     sales,
     users,
     farms,
+    storePurchases,
     userNotifications,
     cache,
     outbox,

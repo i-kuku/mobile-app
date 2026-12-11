@@ -124,6 +124,12 @@ final List<PullSpec> defaultPullSpecs = [
           .order('created_at', ascending: false),
     ),
   ),
+  PullSpec(
+  LocalTables.storePurchases,
+  (client, ctx) async => _rows(
+    await client.from('store_purchases').select().eq('user_id', ctx.userId),
+  ),
+),
 ];
 
 /// A server result returned by [SyncEngine.cachedQuery].

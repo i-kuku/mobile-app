@@ -1,4 +1,4 @@
-  {
+{
     "poultry_news": "Poultry News",
     "smart_tips_title": "Smart Tips",
     "ask_poultry_question": "Ask a poultry question...",
@@ -506,7 +506,7 @@
     "cost_of_chicks": "Cost of chicks",
     "you_re_all_caught_up": "You're all caught up",
     "come_back_later_for_reminders_health_tips_and_predictions": "Come back later for reminders,\nhealth tips and predictions",
-    "feed_no_longer_available":"Feeds are no longer available",
+    "feed_no_longer_available": "Feeds are no longer available",
     "needs_internet_message": "This needs an internet connection. Please connect and try again.",
     "server_busy_message": "Our server is having trouble right now. Please try again in a moment.",
     "session_expired_message": "Please sign in again to continue.",
@@ -567,5 +567,21 @@
     "bags": "Bags",
     "report_already_submitted_content": "A daily report for this batch has already been submitted today",
     "report_already_submitted": "Report Already Submitted",
-    "edit_report": "Edit Report"
+    "edit_report": "Edit Report",
+    "phone_required": "Phone required",
+    "answer_required": "Answer required",
+    "new_password": "New password",
+    "Password_min_length": "password below 6 characters",
+    "pasword_reset_success": "Password successfully reset",
+    "restock": "Restock",
+    "date": "Date",
+    "total_cost": "Total cost",
+    "same_price_note": "Note: The price of this item is the same as the previous entry. If you want to change it, please enter a new price.",
+    "new_price_note": "You changed the price of this item",
+    "optional": "Optional",
+    "password_min_length": "Password must be at least 6 characters",
+    "password_reset_success": "Password changed. You can now sign in.",
+    "cannot_reduce_that_much": "That is more than your latest purchase. Edit it by a smaller amount.",
+    "enter_valid_price": "Enter a price above 0",
+    "enter_valid_quantity": "Enter a quantity above 0"
 }

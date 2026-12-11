@@ -1,93 +1,20 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:ikuku/features/Inventory/model/inventoryitem.dart';
 import 'package:ikuku/features/Inventory/presentation/widgets/add_item_dialog.dart';
-import 'package:ikuku/features/Inventory/provider/inventory_provider.dart';
+import 'package:ikuku/features/Inventory/presentation/widgets/restock_dialog.dart';
 import 'package:ikuku/theme/app_theme.dart';
-import 'package:provider/provider.dart';
 
 void addDialog(BuildContext context, InventoryItem item) {
   showDialog(
     context: context,
-    builder: (context) => _AddQuantityDialog(item: item),
+    builder: (_) => RestockDialog(
+      itemId: item.id,
+      itemName: item.name,
+      unit: item.unit,
+      lastPrice: item.price,
+    ),
   );
-}
-
-class _AddQuantityDialog extends StatefulWidget {
-  final InventoryItem item;
-
-  const _AddQuantityDialog({required this.item});
-
-  @override
-  State<_AddQuantityDialog> createState() => _AddQuantityDialogState();
-}
-
-class _AddQuantityDialogState extends State<_AddQuantityDialog> {
-  // Owned by State so it is disposed after the dialog's exit animation.
-  final TextEditingController _amountController = TextEditingController();
-
-  @override
-  void dispose() {
-    _amountController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      // Title Label
-      title: Text(
-        "${'add'.tr()} ${widget.item.name}",
-        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-      ),
-      content: TextField(
-        controller: _amountController,
-        decoration: InputDecoration(
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-        ),
-      ),
-      actionsPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      actions: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            TextButton(
-              onPressed: () => context.pop(context),
-              child: Text(
-                'cancel'.tr(),
-                style: const TextStyle(color: Colors.grey),
-              ),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: CustomColors.primary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              onPressed: () {
-                final int? addedVal = int.tryParse(_amountController.text);
-                if (addedVal != null && addedVal > 0) {
-                  context.read<InventoryProvider>().incrementQuantity(
-                    widget.item.id,
-                    addedVal,
-                  );
-                  context.pop(context);
-                }
-              },
-              child: Text(
-                'add'.tr(),
-                style: const TextStyle(color: Colors.white),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
 }
 
 class InventoryItemCard extends StatelessWidget {
